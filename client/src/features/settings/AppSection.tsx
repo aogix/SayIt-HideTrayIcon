@@ -1,14 +1,11 @@
-import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useT } from '@/i18n/useT'
 import { IS_MAC } from '@/lib/platform'
+import { SettingsRow, SETTINGS_CONTROL_CLASS } from './SettingsLayout'
 
 /**
- * 这里曾经还有一个「自动检测更新」开关。撤掉了：更新现在是必走的 ——
- * 后台静默下载，用户点左下角图标、或下次关闭应用时装上。
- * 底层设置项 autoCheckUpdate 仍然被读取（见 features/update/autoUpdate.ts），
- * 只是不再暴露给用户，留作更新链路自身出故障时的远程止血开关。
+ * 「通用」组里的开机自启那一行，以及定制版新增的两项。
  *
  * 定制版新增两项：
  *  · 「托盘图标」开关：托盘菜单里选了「隐藏托盘图标」之后，只能在这里恢复。
@@ -34,34 +31,31 @@ export default function AppSection({
 }) {
   const t = useT()
   return (
-    <Card>
-      <CardContent className="p-6">
-        <h2 className="mb-4 text-lg font-semibold">{t('settings.app.title')}</h2>
-        <div className="flex items-center justify-between">
-          <div>
-            {/* mac 上叫「登录时打开」，没有「开机」这个说法 */}
-            <p className="text-sm font-medium">{t(IS_MAC ? 'settings.app.autoLaunchMac' : 'settings.app.autoLaunch')}</p>
-            <p className="text-xs text-muted-foreground">{t(IS_MAC ? 'settings.app.autoLaunchDescMac' : 'settings.app.autoLaunchDesc')}</p>
-          </div>
-          <Switch checked={autoLaunch} onChange={onToggleAutoLaunch} noAnimation={!animate} hidden={!ready} />
-        </div>
-        <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
-          <div className="mr-4">
-            <p className="text-sm font-medium">{t('settings.app.trayIcon')}</p>
-            <p className="text-xs text-muted-foreground">{t('settings.app.trayIconDesc')}</p>
-          </div>
-          <Switch checked={!trayIconHidden} onChange={onToggleTrayIcon} noAnimation={!animate} hidden={!ready} className="shrink-0" />
-        </div>
-        <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
-          <div>
-            <p className="text-sm font-medium">{t('settings.app.quit')}</p>
-            <p className="text-xs text-muted-foreground">{t('settings.app.quitDesc')}</p>
-          </div>
-          <Button variant="outline" size="sm" onClick={onQuit}>
+    <>
+      {/* mac 上叫「登录时打开」，没有「开机」这个说法 */}
+      <SettingsRow
+        titleId="auto-launch-label"
+        title={t(IS_MAC ? 'settings.app.autoLaunchMac' : 'settings.app.autoLaunch')}
+        description={t(IS_MAC ? 'settings.app.autoLaunchDescMac' : 'settings.app.autoLaunchDesc')}
+        control={<Switch checked={autoLaunch} onChange={onToggleAutoLaunch} labelledBy="auto-launch-label" noAnimation={!animate} hidden={!ready} />}
+      />
+      <SettingsRow
+        titleId="tray-icon-label"
+        title={t('settings.app.trayIcon')}
+        description={t('settings.app.trayIconDesc')}
+        control={<Switch checked={!trayIconHidden} onChange={onToggleTrayIcon} labelledBy="tray-icon-label" noAnimation={!animate} hidden={!ready} />}
+      />
+      <SettingsRow
+        titleId="quit-app-label"
+        title={t('settings.app.quit')}
+        description={t('settings.app.quitDesc')}
+        wideControl
+        control={(
+          <Button variant="outline" size="sm" className={SETTINGS_CONTROL_CLASS} hidden={!ready} onClick={onQuit}>
             {t('settings.app.quit')}
           </Button>
-        </div>
-      </CardContent>
-    </Card>
+        )}
+      />
+    </>
   )
 }

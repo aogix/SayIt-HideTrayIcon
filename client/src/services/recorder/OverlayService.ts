@@ -312,7 +312,12 @@ export class OverlayService {
     } catch { /* 原生钩子不可用时不影响文本插入 */ }
   }
 
-  showWaiting() {
+  /**
+   * @param reserveStreaming 这次多半会开实时字幕：让原生窗口一出现就是字幕尺寸。
+   *   否则先按胶囊尺寸显示、进 listening 再放大，放大那一帧会在字幕区左上角闪一个黑块
+   *   （见 window/mod.rs 的 reserve_streaming）。只影响窗口尺寸，不会画出字幕气泡。
+   */
+  showWaiting({ reserveStreaming = false }: { reserveStreaming?: boolean } = {}) {
     this.currentState = 'waiting'
     this.clearMicSourceHint()
     this.enterTransientState('off', 0)
@@ -320,6 +325,7 @@ export class OverlayService {
     void bridge.presentOverlay({
       state: 'waiting',
       elapsedSec: 0,
+      ...(reserveStreaming ? { streamingBounds: true } : {}),
       ...this.getMicSourceHintPayload(),
       ...this.getCommonPayload(),
     })
@@ -485,7 +491,8 @@ export class OverlayService {
    * 也没有它——不可编辑那条路刻意不提前改写剪贴板）。现在靠 Esc / 关闭按钮 /
    * Ctrl+C 显式收场，只有 CARD_MAX_VISIBLE_MS 作为最终安全网。
    */
-  showFallback(text: string, reason: string, token = 0) {
+  showFallback(text: string, reason: string, token = 0, extra: { process?: string; nudge?: boolean } = {}) {
+    const { process, nudge = false } = extra
     this.currentState = 'fallback'
     this.clearMicSourceHint()
     addRuntimeEvent('info', 'overlay', 'Showing result card', {
@@ -497,6 +504,10 @@ export class OverlayService {
       state: 'fallback',
       fallbackText: text,
       fallbackReason: reason,
+      // 每次都发（没有就发空串）：悬浮窗的状态跨卡片保留，不重置的话上一张卡的程序名会留到这一张
+      fallbackProcess: process ?? '',
+      // 同一程序里连续几次直接关掉卡片：把「已写入，不再提示」做显眼（见 insertCardNudge.ts）
+      fallbackNudge: nudge,
       cardToken: token,
       ...this.getCommonPayload(),
     })
@@ -793,6 +804,36 @@ export class OverlayService {
     })
     this.clearFallbackHideTimer()
     this.fallbackHideId = setTimeout(() => this.hide(), 3500)
+  }
+
+  /** 「按住免提键也能说话」的一次性提示（何时显示见 RecorderOrchestrator.holdTipShown）。 */
+  showHoldToTalkTip() {
+    this.currentState = 'toast'
+    this.clearMicSourceHint()
+    this.enterTransientState('off', 0)
+    void bridge.presentOverlay({
+      state: 'toast',
+      toastText: t('overlay.toastHoldToTalkTip'),
+      toastTone: 'info',
+      ...this.getCommonPayload(),
+    })
+    this.clearFallbackHideTimer()
+    this.fallbackHideId = setTimeout(() => this.hide(), 4000)
+  }
+
+  /** 录音中途麦克风断了、前面说的已经处理完：说明为什么自己停了。 */
+  showMicLostNotice() {
+    this.currentState = 'toast'
+    this.clearMicSourceHint()
+    this.enterTransientState('off', 0)
+    void bridge.presentOverlay({
+      state: 'toast',
+      toastText: t('overlay.toastMicLost'),
+      toastTone: 'warn',
+      ...this.getCommonPayload(),
+    })
+    this.clearFallbackHideTimer()
+    this.fallbackHideId = setTimeout(() => this.hide(), 4000)
   }
 
   /** 用户主动取消处理后的短提示。 */
